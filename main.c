@@ -90,8 +90,8 @@ void entry(void)
 	{
 		receive_ipc(&sender, &code, request, sizeof(request), NULL, 0);
 		// probably want to authenticate the sender in some way
-		// (the offset, in blocks, comes first, big endian)
-		offset = ((u32)request[0] << 24) + (request[1] << 16) + (request[2] << 8) + request[3];
+		// (the offset, in blocks, comes first, in the sender's byte order)
+		memcpy(&offset, request, 4);
 		switch (code)
 		{
 			case CODE_disk_write:
