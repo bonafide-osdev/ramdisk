@@ -12,7 +12,7 @@
 #include "diag.h"
 #include "string.h"
 
-thread_num VFS = { INVALID_PID, INVALID_TID };
+thread_num sender = { INVALID_PID, INVALID_TID };
 
 typedef struct
 {
@@ -63,7 +63,7 @@ static ramdisk_t disk[MAX_RAMDISKS];
 static void reply(u32 code, const char *message)
 {
 	strcpy(request, message);
-	send_ipc(VFS, code, request, strlen(request), NULL, 0);
+	send_ipc(sender, code, request, strlen(request), NULL, 0);
 }
 
 void entry(void)
@@ -80,16 +80,11 @@ void entry(void)
 
 	set_ipc_name("RAMDISK");
 	dprintf("ramdisk driver started...\n");
-	do
-	{
-		VFS = find_ipc_name("VFS");
-		i_give_up();
-	} while (VFS.pid == INVALID_PID);
-	dprintf("found vfs server...\n");
 
 	while (1)
 	{
-		receive_ipc_from(VFS, &code, request, sizeof(request) - 1, NULL, 0);
+		receive_ipc(&sender, &code, request, sizeof(request) - 1, NULL, 0);
+		// probably want to authenticate the sender in some way
 		request[sizeof(request) - 1] = '\0';
 		switch (code)
 		{
@@ -132,7 +127,7 @@ void entry(void)
 						if (block == NULL || do_read(&disk[idx], offset, block))
 							reply(0x00, "badblock");
 						else
-							send_ipc(VFS, 0x80, block, disk[idx].blocksize, NULL, 0);
+							send_ipc(sender, 0x80, block, disk[idx].blocksize, NULL, 0);
 						free(block);
 						break;
 					}
@@ -206,6 +201,12 @@ void entry(void)
 				{
 					reply(0x00, "baddiskid");
 				}
+				break;
+			}
+			default:
+			{
+				dprintf("bad ramdisk request...\n");
+				reply(0x00, "badrequest");
 				break;
 			}
 		}
