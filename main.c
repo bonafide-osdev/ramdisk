@@ -8,6 +8,7 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "os.h"
+#include "io.h"
 #include "diag.h"
 #include "string.h"
 
@@ -76,6 +77,8 @@ void entry(void)
 	u16 blocksize;
 	u32 size;	// in blocks
 	char *dataptr;
+
+	outb(0xE9, 'T');	// the bochs e9 hack
 
 	set_ipc_name("RAMDISK");
 	dprintf("ramdisk driver started...\n");
