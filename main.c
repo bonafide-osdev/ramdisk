@@ -1,10 +1,3 @@
-#define RD_WRITE_BLOCK	0x01
-#define RD_READ_BLOCK	0x02
-#define RD_CREATE_DISK	0x81
-#define RD_DELETE_DISK	0x82
-
-#define MAX_RAMDISKS	0x08
-
 #include "stdio.h"
 #include "stdlib.h"
 #include "os.h"
@@ -13,6 +6,7 @@
 #include "threads.h"
 #include "uvfs.h"
 #include "string.h"
+#include "ramdisk/ramdisk.h"
 
 typedef struct
 {
@@ -24,7 +18,7 @@ typedef struct
 } ramdisk_t;
 
 // Each disk is served by its own thread (child_loop); entry creates them
-static ramdisk_t disk[MAX_RAMDISKS];
+static ramdisk_t disk[MAX_ramdisk_disks];
 static u32 diskcount = 0;
 
 static int do_write(ramdisk_t *rd, u32 offset, const void *data)
@@ -68,7 +62,8 @@ static void reply(thread_num to, char *request, u32 code, const char *message)
 	send_ipc(to, code, request, strlen(request), NULL, 0);
 }
 
-static void child_loop(int dev_idx)
+// (unused while creating disks is disabled)
+static void __attribute__((unused)) child_loop(int dev_idx)
 {
 	u32 mydevice = dev_idx;
 	// Kept off the stack, which is small
@@ -86,8 +81,8 @@ static void child_loop(int dev_idx)
 		exit_thread();
 	}
 
-	reg_request.readcode = RD_READ_BLOCK;
-	reg_request.writecode = RD_WRITE_BLOCK;
+	reg_request.readcode = CODE_ramdisk_read;
+	reg_request.writecode = CODE_ramdisk_write;
 
 	send_ipc(get_vfs(), CODE_vfs_add_drive, &reg_request, sizeof(reg_request), NULL, 0);
 
@@ -98,7 +93,7 @@ static void child_loop(int dev_idx)
 		request[REQUEST_SIZE - 1] = '\0';
 		switch (code)
 		{
-			case RD_WRITE_BLOCK:
+			case CODE_ramdisk_write:
 			{
 				offset = (BYTE(0) << 24) + (BYTE(1) << 16) + (BYTE(2) << 8) + BYTE(3);
 				memcpy(temp, &request[4], 16);
@@ -119,7 +114,7 @@ static void child_loop(int dev_idx)
 
 				break;
 			}
-			case RD_READ_BLOCK:
+			case CODE_ramdisk_read:
 			{
 				offset = (BYTE(0) << 24) + (BYTE(1) << 16) + (BYTE(2) << 8) + BYTE(3);
 				memcpy(temp, &request[4], 16);
@@ -146,6 +141,28 @@ static void child_loop(int dev_idx)
 				reply(sender, request, 0x00, "badrequest");
 				break;
 			}
+			case CODE_ramdisk_delete:
+			{
+				dataptr = request;
+				if (!strcmp(dataptr, disk[mydevice].name))
+				{
+					free(disk[mydevice].ptr);
+					memcpy(&disk[mydevice], &disk[diskcount - 1], sizeof(ramdisk_t));
+					// FIXME: the other threads still serve disks by their
+					// old index; the last one's now answers "baddiskid"
+					disk[diskcount - 1].name[0] = '\0';
+					diskcount--;
+					reply(sender, request, 0x80, "willdo");
+					free(request);
+					exit_thread();	// we've been deleted
+					return;
+				}
+				else
+				{
+					reply(sender, request, 0x00, "baddiskid");
+				}
+				break;
+			}
 		}
 	}
 }
@@ -156,14 +173,17 @@ static char request[REQUEST_SIZE];
 void entry(void)
 {
 	thread_num sender;
+	thread_num console_thread = { INVALID_PID, INVALID_TID };
 	u32 code;
-	u32 idx;
 
-	u16 blocksize;
-	u32 size;	// in blocks
-	char *dataptr;
+	set_ipc_name("ramdisk");
 
-	set_ipc_name("RAMDISK");
+	do
+	{
+		console_thread = find_ipc_name("console");
+		i_give_up();
+	} while (console_thread.pid == INVALID_PID);	// wait until console is up
+
 	dprintf("ramdisk driver started...\n");
 
 	while (1)
@@ -173,26 +193,27 @@ void entry(void)
 		request[sizeof(request) - 1] = '\0';
 		switch (code)
 		{
-			case RD_CREATE_DISK:
+			case CODE_ramdisk_create:
 			{
-				if (diskcount >= MAX_RAMDISKS)
+				if (diskcount >= MAX_ramdisk_disks)
 				{
 					dprintf("too many ramdisks...\n");
 					reply(sender, request, 0x00, "toomanydisks");
 				}
 				else
 				{
-					blocksize = (BYTE(0) << 8) + BYTE(1);
+					/* (svn r346: being moved to ramdisk_request_header; nothing is created for now)
+					ramdisk_request_header *header = (ramdisk_request_header*)request;
+					u16 blocksize = header->blocksize;
 					if (blocksize == 0 || blocksize % 2)	// must be divisible by two
 					{
 						dprintf("bad block size...\n");
 						reply(sender, request, 0x00, "badblocksize");
 						break;
 					}
-					size = (BYTE(2) << 24) + (BYTE(3) << 16) + (BYTE(4) << 8) + BYTE(5);
-					dataptr = &request[6];
+					u32 size = header->size;	// in blocks
+					char *dataptr = &request[sizeof(ramdisk_request_header)];
 					dprintf("creating ramdisk with name of %s\n", dataptr);
-
 					strncpy(disk[diskcount].name, dataptr, 16);
 					disk[diskcount].name[15] = '\0';
 					disk[diskcount].blocksize = blocksize;
@@ -211,32 +232,7 @@ void entry(void)
 					}
 					reply(sender, request, 0x80, "willdo");
 					create_thread(child_loop, 4096, "i", diskcount);
-					diskcount++;
-				}
-				break;
-			}
-			case RD_DELETE_DISK:
-			{
-				bool found = false;
-				dataptr = request;
-				for (idx = 0; idx < diskcount; idx++)
-				{
-					if (!strcmp(dataptr, disk[idx].name))
-					{
-						free(disk[idx].ptr);
-						memcpy(&disk[idx], &disk[diskcount - 1], sizeof(ramdisk_t));
-						// FIXME: the threads still serve disks by their old
-						// index; the last one's now answers "baddiskid"
-						disk[diskcount - 1].name[0] = '\0';
-						diskcount--;
-						reply(sender, request, 0x80, "willdo");
-						found = true;
-						break;
-					}
-				}
-				if (!found)
-				{
-					reply(sender, request, 0x00, "baddiskid");
+					diskcount++;*/
 				}
 				break;
 			}
