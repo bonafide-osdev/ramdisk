@@ -250,7 +250,7 @@ void entry(void)
 			}
 			default:
 			{
-				printf("bad ramdisk request...\n");
+				//printf("bad ramdisk request...\n");
 				//reply(sender, request, 0x00, "badrequest");
 				break;
 			}
