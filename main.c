@@ -182,7 +182,7 @@ void entry(void)
 	//ramdisk_request_header *header = (ramdisk_request_header*)request;
 
 	set_ipc_name("ramdisk");
-	vfs_ipc = get_vfs();
+//	vfs_ipc = get_vfs();
 
 	do
 	{
@@ -208,7 +208,7 @@ void entry(void)
 				}
 				else
 				{
-					printf("creating ramdisk...\n");
+					//printf("creating ramdisk...\n");
 					//u16 blocksize = header->blocksize;	// (svn r374: the rest is still being worked on; nothing is created)
 					/*if (blocksize == 0 || blocksize % 2)	// must be divisible by two
 					{
