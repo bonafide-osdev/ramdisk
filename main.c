@@ -183,7 +183,7 @@ void entry(void)
 	//ramdisk_request_header *header = (ramdisk_request_header*)request;
 
 	set_ipc_name("ramdisk");
-	get_vfs();	// waits for the VFS (svn kept it in a variable it didn't use)
+	thread_num vfs_ipc = get_vfs();	// (waits for the VFS)
 
 	do
 	{
@@ -202,6 +202,19 @@ void entry(void)
 		{
 			case CODE_ramdisk_create:
 			{
+				// (debugging: who asked, and who it might have been)
+				char line[64];
+				thread_num thread;
+				snprintf(line, sizeof(line), "Sender: %X %X\n", (unsigned)sender.pid, (unsigned)sender.tid);
+				e9_print(line);
+				snprintf(line, sizeof(line), "VFS: %X %X\n", (unsigned)vfs_ipc.pid, (unsigned)vfs_ipc.tid);
+				e9_print(line);
+				thread = find_ipc_name("lconsole");
+				snprintf(line, sizeof(line), "lConsole: %X %X\n", (unsigned)thread.pid, (unsigned)thread.tid);
+				e9_print(line);
+				thread = find_ipc_name("console");
+				snprintf(line, sizeof(line), "Console: %X %X\n", (unsigned)thread.pid, (unsigned)thread.tid);
+				e9_print(line);
 				/*if (diskcount >= MAX_ramdisk_disks)
 				{
 					printf("too many ramdisks...\n");
@@ -251,7 +264,7 @@ void entry(void)
 			}
 			default:
 			{
-				printf("bad ramdisk request...\n");
+				//printf("bad ramdisk request...\n");
 				send_ipc(sender, 0x00, NULL, 0, NULL, 0);
 				break;
 			}
