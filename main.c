@@ -81,6 +81,7 @@ static void __attribute__((unused)) child_loop(int dev_idx)
 		exit_thread();
 	}
 
+	reg_request.device_handler = who_am_i();
 	reg_request.readcode = CODE_ramdisk_read;
 	reg_request.writecode = CODE_ramdisk_write;
 
