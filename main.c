@@ -9,6 +9,8 @@
 #include "ramdisk/ramdisk.h"
 #include "block.h"
 
+static thread_num vfs_ipc = { INVALID_PID, INVALID_TID };
+
 typedef struct
 {
 	char name[16];	// a name by which it can be referred to
@@ -85,7 +87,7 @@ static void __attribute__((unused)) child_loop(int dev_idx)
 	reg_request.device_handler = who_am_i();
 	reg_request.did = (dev_idx << 4);
 
-	send_ipc(get_vfs(), CODE_vfs_add_drive, &reg_request, sizeof(reg_request), NULL, 0);
+	send_ipc(vfs_ipc, CODE_vfs_add_drive, &reg_request, sizeof(reg_request), NULL, 0);
 
 	while (1)
 	{
@@ -180,6 +182,7 @@ void entry(void)
 	//ramdisk_request_header *header = (ramdisk_request_header*)request;
 
 	set_ipc_name("ramdisk");
+	vfs_ipc = get_vfs();
 
 	do
 	{
