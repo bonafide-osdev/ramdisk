@@ -78,8 +78,6 @@ void entry(void)
 	u32 size;	// in blocks
 	char *dataptr;
 
-	outb(0xE9, 'T');	// the bochs e9 hack
-
 	set_ipc_name("RAMDISK");
 	dprintf("ramdisk driver started...\n");
 	do
