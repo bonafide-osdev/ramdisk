@@ -176,8 +176,8 @@ void entry(void)
 	thread_num sender;
 	thread_num console_thread = { INVALID_PID, INVALID_TID };
 	u32 code;
-	// requests start with a header
-	ramdisk_request_header *header = (ramdisk_request_header*)request;
+	// requests start with a header (unused while creating disks is disabled)
+	//ramdisk_request_header *header = (ramdisk_request_header*)request;
 
 	set_ipc_name("ramdisk");
 
@@ -187,7 +187,7 @@ void entry(void)
 		i_give_up();
 	} while (console_thread.pid == INVALID_PID);	// wait until console is up
 
-	printf("ramdisk driver build 111 started...\n");
+	printf("ramdisk driver build 120 started...\n");
 
 	while (1)
 	{
@@ -206,8 +206,7 @@ void entry(void)
 				else
 				{
 					printf("creating ramdisk...\n");
-					u16 blocksize = header->blocksize;
-					(void)blocksize;	// (svn r374: the rest is still being worked on; nothing is created)
+					//u16 blocksize = header->blocksize;	// (svn r374: the rest is still being worked on; nothing is created)
 					/*if (blocksize == 0 || blocksize % 2)	// must be divisible by two
 					{
 						printf("bad block size...\n");
@@ -239,10 +238,16 @@ void entry(void)
 				}
 				break;
 			}
+			case CODE_vfs_detect_fs:
+			{
+				// not a file system (answers whoever asked: svn looked up the VFS)
+				send_ipc(sender, 0x00, NULL, 0, NULL, 0);
+				break;
+			}
 			default:
 			{
 				printf("bad ramdisk request...\n");
-				reply(sender, request, 0x00, "badrequest");
+				//reply(sender, request, 0x00, "badrequest");
 				break;
 			}
 		}
