@@ -182,7 +182,7 @@ void entry(void)
 	//ramdisk_request_header *header = (ramdisk_request_header*)request;
 
 	set_ipc_name("ramdisk");
-//	vfs_ipc = get_vfs();
+	vfs_ipc = get_vfs();
 
 	// svn r387: parked here, the rest disabled for now (yields: svn spun)
 	while (1)
