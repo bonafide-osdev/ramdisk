@@ -71,7 +71,7 @@ static void __attribute__((unused)) child_loop(int dev_idx)
 	thread_num sender;
 	char temp[17];
 	u32 code;
-	drivereg_request reg_request;
+	//drivereg_request reg_request;
 	u32 offset;	// in blocks
 	char *dataptr;
 
@@ -81,12 +81,12 @@ static void __attribute__((unused)) child_loop(int dev_idx)
 		exit_thread();
 	}
 
-	reg_request.device_handler = who_am_i();
-	reg_request.did = mydevice;	// (the disk's index: no ids are given out yet)
-	reg_request.readcode = CODE_ramdisk_read;
-	reg_request.writecode = CODE_ramdisk_write;
+	//reg_request.device_handler = who_am_i();
+	//reg_request.did = mydevice;	// (the disk's index: no ids are given out yet)
+	//reg_request.readcode = CODE_ramdisk_read;
+	//reg_request.writecode = CODE_ramdisk_write;
 
-	send_ipc(get_vfs(), CODE_vfs_add_drive, &reg_request, sizeof(reg_request), NULL, 0);
+	//send_ipc(get_vfs(), CODE_vfs_add_drive, &reg_request, sizeof(reg_request), NULL, 0);
 
 	while (1)
 	{
