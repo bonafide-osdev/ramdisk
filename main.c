@@ -184,12 +184,6 @@ void entry(void)
 	set_ipc_name("ramdisk");
 	vfs_ipc = get_vfs();
 
-	// svn r387: parked here, the rest disabled for now (yields: svn spun)
-	while (1)
-	{
-		i_give_up();
-	}
-
 	do
 	{
 		console_thread = find_ipc_name("lconsole");
@@ -207,7 +201,7 @@ void entry(void)
 		{
 			case CODE_ramdisk_create:
 			{
-				if (diskcount >= MAX_ramdisk_disks)
+				/*if (diskcount >= MAX_ramdisk_disks)
 				{
 					printf("too many ramdisks...\n");
 					reply(sender, request, 0x00, "toomanydisks");
@@ -215,8 +209,8 @@ void entry(void)
 				else
 				{
 					//printf("creating ramdisk...\n");
-					//u16 blocksize = header->blocksize;	// (svn r374: the rest is still being worked on; nothing is created)
-					/*if (blocksize == 0 || blocksize % 2)	// must be divisible by two
+					u16 blocksize = header->blocksize;
+					if (blocksize == 0 || blocksize % 2)	// must be divisible by two
 					{
 						printf("bad block size...\n");
 						reply(sender, request, 0x00, "badblocksize");
@@ -243,9 +237,10 @@ void entry(void)
 					}
 					reply(sender, request, 0x80, "willdo");
 					create_thread(child_loop, 4096, "i", diskcount);
-					diskcount++;*/
+					diskcount++;
 				}
-				break;
+				break;*/
+				break;	// (svn r434: creating is commented out)
 			}
 			case CODE_vfs_detect_fs:
 			{
