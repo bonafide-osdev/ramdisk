@@ -184,6 +184,12 @@ void entry(void)
 	set_ipc_name("ramdisk");
 //	vfs_ipc = get_vfs();
 
+	// svn r387: parked here, the rest disabled for now (yields: svn spun)
+	while (1)
+	{
+		i_give_up();
+	}
+
 	do
 	{
 		console_thread = find_ipc_name("lconsole");
