@@ -176,16 +176,18 @@ void entry(void)
 	thread_num sender;
 	thread_num console_thread = { INVALID_PID, INVALID_TID };
 	u32 code;
+	// requests start with a header
+	ramdisk_request_header *header = (ramdisk_request_header*)request;
 
 	set_ipc_name("ramdisk");
 
 	do
 	{
-		console_thread = find_ipc_name("console");
+		console_thread = find_ipc_name("lconsole");
 		i_give_up();
 	} while (console_thread.pid == INVALID_PID);	// wait until console is up
 
-	dprintf("ramdisk driver started...\n");
+	printf("ramdisk driver build 111 started...\n");
 
 	while (1)
 	{
@@ -198,23 +200,23 @@ void entry(void)
 			{
 				if (diskcount >= MAX_ramdisk_disks)
 				{
-					dprintf("too many ramdisks...\n");
+					printf("too many ramdisks...\n");
 					reply(sender, request, 0x00, "toomanydisks");
 				}
 				else
 				{
-					/* (svn r346: being moved to ramdisk_request_header; nothing is created for now)
-					ramdisk_request_header *header = (ramdisk_request_header*)request;
+					printf("creating ramdisk...\n");
 					u16 blocksize = header->blocksize;
-					if (blocksize == 0 || blocksize % 2)	// must be divisible by two
+					(void)blocksize;	// (svn r374: the rest is still being worked on; nothing is created)
+					/*if (blocksize == 0 || blocksize % 2)	// must be divisible by two
 					{
-						dprintf("bad block size...\n");
+						printf("bad block size...\n");
 						reply(sender, request, 0x00, "badblocksize");
 						break;
 					}
 					u32 size = header->size;	// in blocks
 					char *dataptr = &request[sizeof(ramdisk_request_header)];
-					dprintf("creating ramdisk with name of %s\n", dataptr);
+					printf("creating ramdisk with name of %s\n", dataptr);
 					strncpy(disk[diskcount].name, dataptr, 16);
 					disk[diskcount].name[15] = '\0';
 					disk[diskcount].blocksize = blocksize;
@@ -227,7 +229,7 @@ void entry(void)
 						disk[diskcount].ptr = malloc(blocksize * size);
 					if (disk[diskcount].ptr == NULL)
 					{
-						dprintf("no room for the ramdisk...\n");
+						printf("no room for the ramdisk...\n");
 						reply(sender, request, 0x00, "nomemory");
 						break;
 					}
@@ -239,7 +241,7 @@ void entry(void)
 			}
 			default:
 			{
-				dprintf("bad ramdisk request...\n");
+				printf("bad ramdisk request...\n");
 				reply(sender, request, 0x00, "badrequest");
 				break;
 			}
