@@ -9,8 +9,6 @@
 #include "ramdisk/ramdisk.h"
 #include "block.h"
 
-static thread_num vfs_ipc = { INVALID_PID, INVALID_TID };
-
 typedef struct
 {
 	char name[16];	// a name by which it can be referred to
@@ -68,6 +66,7 @@ static void reply(thread_num to, char *request, u32 code, const char *message)
 // (unused while creating disks is disabled)
 static void __attribute__((unused)) child_loop(int dev_idx)
 {
+	thread_num vfs_ipc;
 	u32 mydevice = dev_idx;
 	// Kept off the stack, which is small
 	char *request = malloc(REQUEST_SIZE);
@@ -83,6 +82,8 @@ static void __attribute__((unused)) child_loop(int dev_idx)
 		dprintf("ramdisk: no memory for disk %u\n", (unsigned)mydevice);
 		exit_thread();
 	}
+
+	vfs_ipc = get_vfs();
 
 	reg_request.device_handler = who_am_i();
 	reg_request.did = (dev_idx << 4);
@@ -182,7 +183,7 @@ void entry(void)
 	//ramdisk_request_header *header = (ramdisk_request_header*)request;
 
 	set_ipc_name("ramdisk");
-	vfs_ipc = get_vfs();
+	get_vfs();	// waits for the VFS (svn kept it in a variable it didn't use)
 
 	do
 	{
