@@ -251,8 +251,8 @@ void entry(void)
 			}
 			default:
 			{
-				//printf("bad ramdisk request...\n");
-				//reply(sender, request, 0x00, "badrequest");
+				printf("bad ramdisk request...\n");
+				send_ipc(sender, 0x00, NULL, 0, NULL, 0);
 				break;
 			}
 		}
