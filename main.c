@@ -59,7 +59,7 @@ void entry(void)
 	do
 	{
 		thread = find_ipc_name("lconsole");
-		i_give_up();
+		yield();
 	} while (thread.pid == INVALID_PID);	// wait until console is up
 
 	thread_num vfs_ipc;
