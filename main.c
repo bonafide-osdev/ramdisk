@@ -4,7 +4,7 @@
 #include "io.h"
 #include "diag.h"
 #include "threads.h"
-#include "uvfs.h"
+#include "vfs/vfs.h"
 #include "string.h"
 #include "ramdisk/ramdisk.h"
 #include "block.h"
