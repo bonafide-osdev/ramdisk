@@ -74,6 +74,7 @@ void entry(void)
 	vfs_ipc = get_vfs();
 
 	reg_request.device_handler = who_am_i();
+	reg_request.ownfs = 0;
 	reg_request.did = (1 << 4);
 
 	//send_ipc(vfs_ipc, CODE_vfs_add_drive, &reg_request, sizeof(reg_request), NULL, 0);
