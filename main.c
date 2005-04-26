@@ -77,7 +77,7 @@ void entry(void)
 	reg_request.ownfs = 0;
 	reg_request.did = (1 << 4);
 
-	//send_ipc(vfs_ipc, CODE_vfs_add_drive, &reg_request, sizeof(reg_request), NULL, 0);
+	//send_ipc(vfs_ipc, VFS_dev_add_dev, &reg_request, sizeof(reg_request), NULL, 0);
 	(void)vfs_ipc;
 	(void)reg_request;
 
