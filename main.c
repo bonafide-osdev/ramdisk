@@ -1,128 +1,66 @@
+//              ---- main.c ----
+// this source code (making up part of the ramdisk driver)
+// is copyright 2008 ScottNZ LTD, ALL RIGHTS RESERVED
+// this code is covered by the BGL (BFOS Global License)
+
+#include "sys/os.h"
 #include "stdio.h"
-#include "stdlib.h"
-#include "os.h"
-#include "io.h"
-#include "diag.h"
-#include "threads.h"
-#include "vfs/vfs.h"
-#include "string.h"
-#include "ramdisk/ramdisk.h"
-#include "block.h"
+#include "devmgr/devmgr.h"
+#include "vfs/disk.h"
 
-typedef struct
-{
-	u8 *ptr;	// a pointer to the disk data
-	u16 blocksize;
-	u32 numblocks;
-	u16 flags;	// currently unused
-} ramdisk_t;
+#include "ramdisk.h"
 
-static ramdisk_t disk;
+#define SECTOR_COUNT 1024
+#define SECTOR_SIZE 4096
+#define DISK_ID 1 // (there's only one)
 
-static int do_write(ramdisk_t *rd, u32 offset, const void *data)
-{
-	u32 idx;
-	u32 idx2 = rd->blocksize * offset;
-	if (offset >= rd->numblocks)
-	{
-		return 1;
+// Any of the packets that devmgr or VFS sends
+union packet {
+	devmgr_packet header; // (VFS's is the same)
+	devmgr_driver_engine_connect engine;
+	char data[4096];
+};
+
+static cap_id vfs = { 0 }; // (once it has us)
+
+static void engine_connected(cap_id engine){
+	vfs = engine;
+	const vfs_disk_register vdr = {
+		.header = { VFS_DISK_REGISTER, sizeof(vdr) - sizeof(vfs_packet) },
+		.localid = DISK_ID,
+		.block_size = SECTOR_SIZE,
+		.blocks = SECTOR_COUNT,
+		.readable = true,
+		.writable = true,
+	};
+	if(!ipc_reply(vfs, (void *)&vdr, sizeof(vdr), NULL, 0)){
+		printf("Ramdisk: couldn't talk to VFS\n");
 	}
-	for (idx = 0; idx < rd->blocksize; idx++)
-	{
-		rd->ptr[idx + idx2] = ((const u8*)data)[idx];
-	}
-	return 0;
 }
 
-static int do_read(ramdisk_t *rd, u32 offset, void *data)
-{
-	u32 idx;
-	u32 idx2 = rd->blocksize * offset;
-	if (offset >= rd->numblocks)
-	{
+int main(void){
+	if(!devmgr_driv_init("RamDisk", "DISK", "STORAGE")){
+		printf("Ramdisk: FAILED TO INIT DevMgr\n");
 		return 1;
 	}
-	for (idx = 0; idx < rd->blocksize; idx++)
-	{
-		((u8*)data)[idx] = rd->ptr[idx + idx2];
+	if(!data_init(SECTOR_COUNT, SECTOR_SIZE)){
+		printf("Ramdisk: there's no memory\n");
+		return 1;
 	}
-	return 0;
-}
-
-#define REQUEST_SIZE 4096
-
-void entry(void)
-{
-	set_ipc_name("ramdisk");
-	pid_t thread;
-
-	do
-	{
-		thread = find_ipc_name("lconsole");
-		yield();
-	} while (thread == INVALID_PID);	// wait until console is up
-
-	pid_t vfs_ipc;
-	// Kept off the stack, which is small
-	static u8 request[REQUEST_SIZE];
-	drivereg_request reg_request;
-	u32 offset;	// in blocks
-	u8 *dataptr;
-	
-	vfs_ipc = get_vfs();
-
-	reg_request.ownfs = 0;
-	reg_request.did = (1 << 4);
-
-	//post_ipc(vfs_ipc, VFS_dev_add_dev, &reg_request, sizeof(reg_request), NULL, 0);
-	(void)vfs_ipc;
-	(void)reg_request;
-
-	disk.blocksize = 512;
-	disk.numblocks = 1000;
-	disk.ptr = malloc(disk.blocksize * disk.numblocks);
-	if (disk.ptr == NULL)
-		disk.numblocks = 0;	// (every request is out of range)
-
-	while (1)
-	{
-		struct ipc_mesg ipc_in = { .to = INVALID_PID, .copy_data = request, .copy_length = sizeof(request) };
-		receive_ipc(&ipc_in);
-		pid_t sender = ipc_in.to;
-		// probably want to authenticate the sender in some way
-		// (the offset, in blocks, comes first, in the sender's byte order)
-		memcpy(&offset, request, 4);
-		switch (ipc_in.message)
-		{
-			case CODE_disk_write:
-			{
-				dataptr = &request[4];
-
-				if (do_write(&disk, offset, dataptr))
-					post_ipc(sender, 0x00, NULL, 0, NULL, 0);
-				else
-					post_ipc(sender, 0x80, NULL, 0, NULL, 0);
-				
-				break;
-			}
-			case CODE_disk_read:
-			{
-				// (the block goes back in the request buffer)
-				dataptr = request;
-
-				if (do_read(&disk, offset, dataptr))
-					post_ipc(sender, 0x00, NULL, 0, NULL, 0);
-				else
-					post_ipc(sender, 0x80, dataptr, disk.blocksize, NULL, 0);
-				
-				break;
-			}
-			default:
-			{
-				// (so that whoever asked doesn't wait for ever)
-				post_ipc(sender, 0x00, NULL, 0, NULL, 0);
-				break;
-			}
+	if(devmgr_dev_add_nonPnP(DISK_ID) == 0){
+		printf("Ramdisk: devmgr doesn't want the disk\n");
+		return 1;
+	}
+	while(1){
+		static union packet p;
+		cap_id from = { CAP_ALL };
+		size_t size = ipc_recv(&from, &p, sizeof(p), NULL, 0, true);
+		if(size == 0){
+			yield(); // (NPM's doesn't wait)
+		}else if(from.id == devmgr_get_cap().id && size == sizeof(p.engine) && p.header.type == DEVMGR_DRIVER_ENGINE_CONNECT){
+			engine_connected(p.engine.cap);
+		}else{
+			printf("Ramdisk: not sure what to do with 0x%x (%u bytes)\n", (unsigned)p.header.type, (unsigned)size);
 		}
 	}
 }

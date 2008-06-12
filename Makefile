@@ -1,8 +1,10 @@
 MODULE_NAME = ramdisk
-C_CODE = main.c
-CPP_CODE = 
-ASM_CODE = 
-CLEAN = 
+C_CODE = main.c data.c
+ASM_CODE =
+CLEAN =
 ALL_TARGETS =
+
+LDOPTS = $(STAGING)/lib/libdevmgr.a
+ALL_OBJS = $(STAGING)/lib/libdevmgr.a
 
 include $(BUILD_HELPERS)/Makefile.user
