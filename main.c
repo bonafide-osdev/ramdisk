@@ -54,30 +54,27 @@ static int do_read(ramdisk_t *rd, u32 offset, void *data)
 void entry(void)
 {
 	set_ipc_name("ramdisk");
-	thread_num thread;
+	pid_t thread;
 
 	do
 	{
 		thread = find_ipc_name("lconsole");
 		yield();
-	} while (thread.pid == INVALID_PID);	// wait until console is up
+	} while (thread == INVALID_PID);	// wait until console is up
 
-	thread_num vfs_ipc;
-	thread_num sender;
+	pid_t vfs_ipc;
 	// Kept off the stack, which is small
 	static u8 request[REQUEST_SIZE];
-	u32 code;
 	drivereg_request reg_request;
 	u32 offset;	// in blocks
 	u8 *dataptr;
 	
 	vfs_ipc = get_vfs();
 
-	reg_request.device_handler = who_am_i();
 	reg_request.ownfs = 0;
 	reg_request.did = (1 << 4);
 
-	//send_ipc(vfs_ipc, VFS_dev_add_dev, &reg_request, sizeof(reg_request), NULL, 0);
+	//post_ipc(vfs_ipc, VFS_dev_add_dev, &reg_request, sizeof(reg_request), NULL, 0);
 	(void)vfs_ipc;
 	(void)reg_request;
 
@@ -89,20 +86,22 @@ void entry(void)
 
 	while (1)
 	{
-		receive_ipc(&sender, &code, request, sizeof(request), NULL, 0);
+		struct ipc_mesg ipc_in = { .to = INVALID_PID, .copy_data = request, .copy_length = sizeof(request) };
+		receive_ipc(&ipc_in);
+		pid_t sender = ipc_in.to;
 		// probably want to authenticate the sender in some way
 		// (the offset, in blocks, comes first, in the sender's byte order)
 		memcpy(&offset, request, 4);
-		switch (code)
+		switch (ipc_in.message)
 		{
 			case CODE_disk_write:
 			{
 				dataptr = &request[4];
 
 				if (do_write(&disk, offset, dataptr))
-					send_ipc(sender, 0x00, NULL, 0, NULL, 0);
+					post_ipc(sender, 0x00, NULL, 0, NULL, 0);
 				else
-					send_ipc(sender, 0x80, NULL, 0, NULL, 0);
+					post_ipc(sender, 0x80, NULL, 0, NULL, 0);
 				
 				break;
 			}
@@ -112,16 +111,16 @@ void entry(void)
 				dataptr = request;
 
 				if (do_read(&disk, offset, dataptr))
-					send_ipc(sender, 0x00, NULL, 0, NULL, 0);
+					post_ipc(sender, 0x00, NULL, 0, NULL, 0);
 				else
-					send_ipc(sender, 0x80, dataptr, disk.blocksize, NULL, 0);
+					post_ipc(sender, 0x80, dataptr, disk.blocksize, NULL, 0);
 				
 				break;
 			}
 			default:
 			{
 				// (so that whoever asked doesn't wait for ever)
-				send_ipc(sender, 0x00, NULL, 0, NULL, 0);
+				post_ipc(sender, 0x00, NULL, 0, NULL, 0);
 				break;
 			}
 		}
